@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lance Souvenirs | Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="login-body">
+
+    <div class="login-container" id="login-form">
+        <h2>Login</h2>
+        <input type="email" id="login-email" placeholder="Gmail Address">
+        <input type="password" id="login-password" placeholder="Password">
+        <button onclick="login()">Sign In</button>
+        <div class="error" id="login-error"></div>
+        <div class="toggle-link" onclick="toggleView()">Don't have an account? Sign Up</div>
+        <div class="toggle-link" onclick="toggleForgot()" style="margin-top: 0.5rem; font-size: 0.85rem;">Forgot
+            Password?</div>
+        <div class="toggle-link back-link" onclick="window.location.href='shop.html'">← Back to Shop</div>
+    </div>
+
+    <div class="login-container d-none" id="registration-form">
+        <h2>Create an Account</h2>
+        <input type="text" id="reg-firstname" placeholder="First Name" required>
+        <input type="text" id="reg-lastname" placeholder="Last Name" required>
+        <input type="email" id="reg-email" placeholder="Gmail Address" required>
+        <input type="password" id="reg-password" placeholder="Password" required>
+        <button onclick="handleRegistration()">Register</button>
+        <div class="error" id="reg-error"></div>
+        <div class="toggle-link" onclick="toggleView()">Already have an account? Login</div>
+        <div class="toggle-link back-link" onclick="window.location.href='shop.html'">← Back to Shop</div>
+    </div>
+
+    <div class="login-container d-none" id="verify-form">
+        <h2>Verify Your Email</h2>
+        <p style="font-size: 0.9rem; color: #666; margin-bottom: 1rem;">A verification code has been sent to <b
+                id="verify-email-display"></b>.</p>
+        <input type="text" id="verify-code" placeholder="6-Digit Code" required>
+        <button onclick="handleVerification()">Verify Account</button>
+        <div class="error" id="verify-error"></div>
+        <div class="toggle-link" onclick="toggleView()">Back to Login</div>
+    </div>
+
+    <div class="login-container d-none" id="forgot-form">
+        <h2>Reset Password</h2>
+        <p style="font-size: 0.9rem; color: #666; margin-bottom: 1rem;">Enter your email to receive a reset link.</p>
+        <input type="email" id="forgot-email" placeholder="Gmail Address">
+        <button onclick="forgotPassword()">Send Reset Link</button>
+        <div class="error" id="forgot-error" style="color: green; border-color: green; background: #e8f5e9;"></div>
+        <div class="toggle-link" onclick="toggleForgot()">Back to Login</div>
+    </div>
+
+    <div class="login-container d-none" id="reset-confirm-form">
+        <h2>Set New Password</h2>
+        <input type="password" id="new-password" placeholder="New Password">
+        <button onclick="confirmResetPassword()">Update Password</button>
+        <div class="error" id="reset-error"></div>
+        <div class="toggle-link" onclick="window.location.href='login.html'">Back to Login</div>
+    </div>
+
+    <script>
+        let registrationEmail = '';
+
+        function toggleView() {
+            const login = document.getElementById('login-form');
+            const registration = document.getElementById('registration-form');
+            const forgot = document.getElementById('forgot-form');
+            const verify = document.getElementById('verify-form');
+
+            forgot.style.display = 'none';
+            verify.style.display = 'none'; // Hide verify form when toggling
+            if (login.style.display === 'none') {
+                login.style.display = 'block';
+                registration.style.display = 'none';
+            } else {
+                login.style.display = 'none';
+                registration.style.display = 'block';
+            }
+            document.querySelectorAll('.error').forEach(e => e.style.display = 'none');
+        }
+
+        function toggleForgot() {
+            const login = document.getElementById('login-form');
+            const forgot = document.getElementById('forgot-form');
+
+            // Ensure d-none is removed so we can control visibility via inline styles
+            forgot.classList.remove('d-none');
+
+            if (login.style.display === 'none') {
+                login.style.display = 'block';
+                forgot.style.display = 'none';
+            } else {
+                login.style.display = 'none';
+                forgot.style.display = 'block';
+            }
+            document.querySelectorAll('.error').forEach(e => e.style.display = 'none');
+        }
+
+        async function login() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const errorDiv = document.getElementById('login-error');
+
+            if (!email || !password) return;
+
+            try {
+                const res = await fetch('http://localhost:3000/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    localStorage.setItem('user_token', data.token);
+                    window.location.href = 'shop.html';
+                } else {
+                    const data = await res.json().catch(() => ({ message: "Login failed (" + res.status + ")" }));
+                    errorDiv.innerText = data.message;
+                    errorDiv.style.display = 'block';
+                }
+            } catch (e) {
+                errorDiv.innerText = "Server connection failed.";
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function handleRegistration() {
+            const firstName = document.getElementById('reg-firstname').value;
+            const lastName = document.getElementById('reg-lastname').value;
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+            const errorDiv = document.getElementById('reg-error');
+
+            if (!firstName || !lastName || !email || !password) return;
+
+            // Store email for the verification step
+            registrationEmail = email;
+
+            try {
+                const res = await fetch('http://localhost:3000/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ firstName, lastName, email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    // Switch to verification view
+                    document.getElementById('registration-form').style.display = 'none';
+                    document.getElementById('verify-form').style.display = 'block';
+                    document.getElementById('verify-email-display').innerText = email;
+                    errorDiv.style.display = 'none';
+                } else {
+                    errorDiv.innerText = data.message;
+                    errorDiv.style.display = 'block';
+                }
+            } catch (e) {
+                errorDiv.innerText = "Server connection failed.";
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function handleVerification() {
+            const code = document.getElementById('verify-code').value;
+            const errorDiv = document.getElementById('verify-error');
+
+            if (!code) return;
+
+            try {
+                const res = await fetch('http://localhost:3000/signup/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: registrationEmail, code })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    alert(data.message); // "Account created successfully! You can now log in."
+                    // Reset forms and show login
+                    document.getElementById('verify-form').style.display = 'none';
+                    document.getElementById('login-form').style.display = 'block';
+                    document.getElementById('login-email').value = registrationEmail; // Pre-fill email
+                    document.getElementById('login-password').value = '';
+                    registrationEmail = ''; // Clear stored email
+                } else {
+                    errorDiv.innerText = data.message;
+                    errorDiv.style.display = 'block';
+                }
+            } catch (e) {
+                errorDiv.innerText = "Server connection failed.";
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function forgotPassword() {
+            const email = document.getElementById('forgot-email').value;
+            const errorDiv = document.getElementById('forgot-error');
+
+            if (!email) return;
+
+            try {
+                const res = await fetch('http://localhost:3000/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json();
+                errorDiv.innerText = data.message;
+                errorDiv.style.display = 'block';
+            } catch (e) {
+                errorDiv.innerText = "Server connection failed.";
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function confirmResetPassword() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('resetToken');
+            const newPassword = document.getElementById('new-password').value;
+            const errorDiv = document.getElementById('reset-error');
+
+            if (!newPassword) return;
+
+            try {
+                const res = await fetch('http://localhost:3000/reset-password-confirm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token, newPassword })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert("Password updated! Please login.");
+                    window.location.href = 'login.html';
+                } else {
+                    errorDiv.innerText = data.message;
+                    errorDiv.style.display = 'block';
+                }
+            } catch (e) {
+                errorDiv.innerText = "Server error";
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        // Check for reset token on load
+        window.onload = function () {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('resetToken')) {
+                document.querySelectorAll('.login-container').forEach(el => el.style.display = 'none');
+                const resetForm = document.getElementById('reset-confirm-form');
+                resetForm.classList.remove('d-none');
+                resetForm.style.display = 'block';
+            }
+        };
+    </script>
+
+</body>
+
+</html>

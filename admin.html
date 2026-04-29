@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lance Souvenirs | Admin Panel</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* --- Modern Admin Table Styles --- */
+        :root {
+            --tbl-border: #e2e8f0;
+            --tbl-header-bg: #f8fafc;
+            --tbl-hover: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        .admin-panel-wrapper {
+            background: white;
+            border: 1px solid var(--tbl-border);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+
+        .table-header-controls {
+            padding: 1rem;
+            border-bottom: 1px solid var(--tbl-border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            background: white;
+        }
+
+        .modern-input,
+        .modern-select {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            outline: none;
+        }
+
+        .modern-input:focus {
+            border-color: var(--color-primary);
+        }
+
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            text-align: left;
+        }
+
+        .admin-table th {
+            background: var(--tbl-header-bg);
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--tbl-border);
+        }
+
+        .admin-table td {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--tbl-border);
+            color: var(--text-main);
+            vertical-align: middle;
+        }
+
+        .admin-table tr:hover {
+            background-color: var(--tbl-hover);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-pending {
+            background: #fff7ed;
+            color: #c2410c;
+        }
+
+        .badge-preparing {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .badge-delivered {
+            background: #f0fdf4;
+            color: #15803d;
+        }
+
+        .badge-rejected {
+            background: #fef2f2;
+            color: #ef4444;
+        }
+
+        .bulk-actions-panel {
+            margin-left: auto;
+            display: none;
+            /* Hidden by default */
+            align-items: center;
+            gap: 0.75rem;
+            background: #f1f5f9;
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.875rem;
+        }
+
+        .bulk-actions-panel.active {
+            display: flex;
+        }
+
+        .action-link {
+            color: var(--color-primary);
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .action-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="admin-header">
+        <h1>Shop Admin Panel</h1>
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="tab-btn" onclick="switchTab('orders')">Orders</button>
+            <button class="tab-btn" onclick="switchTab('inventory')">Inventory Management</button>
+            <button class="tab-btn" onclick="switchTab('customers')">Customers</button>
+            <button class="tab-btn" onclick="switchTab('users')" id="usersTabBtn" style="display:none;">User
+                Management</button>
+            <button class="tab-btn logout-btn" onclick="adminLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- TAB 1: ORDERS -->
+    <!-- TAB 0: DASHBOARD -->
+    <div id="dashboardTab" class="tab-content active">
+        <div class="d-flex justify-between align-center mb-10px">
+            <h2>Overview</h2>
+            <div class="dashboard-filter">
+                <input type="date" id="dashStart" title="Start Date">
+                <span>to</span>
+                <input type="date" id="dashEnd" title="End Date">
+                <button class="approve-btn" onclick="loadMetrics()">Filter</button>
+                <button class="action-btn" onclick="resetMetrics()" style="background-color: #95a5a6;">Reset</button>
+            </div>
+        </div>
+        <div class="dashboard-grid">
+            <div class="stat-card green">
+                <h3>Total Sales</h3>
+                <div class="value" id="statSales">₱0</div>
+            </div>
+            <div class="stat-card blue">
+                <h3>Total Orders</h3>
+                <div class="value" id="statOrders">0</div>
+            </div>
+            <div class="stat-card orange">
+                <h3>Pending Orders</h3>
+                <div class="value" id="statPending">0</div>
+            </div>
+            <div class="stat-card red">
+                <h3>Low Stock Items</h3>
+                <div class="value" id="statStock">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 1: ORDERS -->
+    <div id="ordersTab" class="tab-content">
+        <div class="admin-panel-wrapper">
+            <div class="table-header-controls">
+                <!-- Search -->
+                <input type="text" id="orderSearch" class="modern-input" placeholder="Search Order ID..."
+                    style="width: 240px;" onkeyup="if(event.key === 'Enter') loadOrders()">
+
+                <!-- Status Filter -->
+                <select id="orderStatusFilter" class="modern-select" onchange="loadOrders()">
+                    <option value="All">All Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Preparing">Preparing</option>
+                    <option value="Delivered">Delivered</option>
+                </select>
+
+                <!-- Date Range -->
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <input type="date" id="filterStartDate" class="modern-input" title="Start Date"
+                        onchange="loadOrders()">
+                    <span style="color: #94a3b8;">—</span>
+                    <input type="date" id="filterEndDate" class="modern-input" title="End Date" onchange="loadOrders()">
+                </div>
+
+                <!-- Bulk Actions (Visible on Selection) -->
+                <div id="bulkActionsPanel" class="bulk-actions-panel">
+                    <span id="selectedCount" style="font-weight: 600; color: var(--color-primary);">0 selected</span>
+                    <button class="action-btn" style="padding: 4px 8px; font-size: 0.75rem;"
+                        onclick="bulkExportCSV()">Export CSV</button>
+                </div>
+
+                <button class="approve-btn" style="margin-left: auto;" onclick="loadOrders()">Refresh</button>
+            </div>
+
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;"><input type="checkbox" id="selectAllOrders"
+                                onchange="toggleSelectAllOrders(this)"></th>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Products</th>
+                        <th>Date</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">View</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTableBody">
+                    <!-- Rows injected via JS -->
+                </tbody>
+            </table>
+            <div id="ordersLoading" style="padding: 2rem; text-align: center; color: #64748b;">Loading orders...</div>
+        </div>
+    </div>
+
+    <!-- TAB 2: INVENTORY -->
+    <div id="inventoryTab" class="tab-content">
+        <div class="inventory-controls">
+            <h2>Product List</h2>
+            <button class="approve-btn" onclick="openModal()">+ Add New Product</button>
+        </div>
+        <table class="prod-table">
+            <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody">
+                <!-- Products rendered here -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- TAB 4: CUSTOMERS -->
+    <div id="customersTab" class="tab-content">
+        <div class="inventory-controls">
+            <h2>Customer Management</h2>
+        </div>
+        <div class="admin-panel-wrapper">
+            <div class="table-header-controls">
+                <!-- Bulk Actions -->
+                <div id="customerBulkActionsPanel" class="bulk-actions-panel">
+                    <span id="selectedCustomerCount" style="font-weight: 600; color: var(--color-primary);">0
+                        selected</span>
+                    <select id="bulkTierSelect" class="modern-select" style="padding: 4px 8px; font-size: 0.875rem;">
+                        <option value="">Select Tier...</option>
+                        <option value="Regular">Regular</option>
+                        <option value="Silver">Silver</option>
+                        <option value="Gold">Gold</option>
+                        <option value="VIP">VIP</option>
+                    </select>
+                    <button class="action-btn" style="padding: 4px 8px; font-size: 0.75rem;"
+                        onclick="bulkUpdateCustomerTier()">Apply</button>
+                </div>
+                <button class="approve-btn" style="margin-left: auto;" onclick="loadCustomers()">Refresh</button>
+            </div>
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;"><input type="checkbox" id="selectAllCustomers"
+                                onchange="toggleSelectAllCustomers(this)"></th>
+                        <th>ID</th>
+                        <th>Email (Username)</th>
+                        <th>Current Tier</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="customersBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 3: USER MANAGEMENT (Superadmin Only) -->
+    <div id="usersTab" class="tab-content">
+        <div class="inventory-controls">
+            <h2>Admin Users & Roles</h2>
+        </div>
+
+        <div class="admin-management-container" style="display: flex; gap: 20px; flex-wrap: wrap;">
+            <!-- Create User Form -->
+            <div class="card" style="padding: 20px; flex: 1; min-width: 300px; height: fit-content;">
+                <h3>Create New Admin</h3>
+                <form onsubmit="handleCreateUser(event)">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="newAdminUsername" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="newAdminPassword" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select id="newAdminRole"
+                            style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                            <option value="superadmin">Super Admin</option>
+                            <option value="inventory_manager">Inventory Manager</option>
+                            <option value="order_manager">Order Manager</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="save-btn">Create User</button>
+                </form>
+            </div>
+
+            <!-- User List -->
+            <div class="card" style="padding: 20px; flex: 2; min-width: 300px;">
+                <h3>Existing Users</h3>
+                <table class="prod-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUsersBody">
+                        <!-- Users rendered here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRODUCT MODAL -->
+    <div id="productModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Add Product</h2>
+            <form id="productForm" onsubmit="handleProductSubmit(event)">
+                <input type="hidden" id="prodId">
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" id="prodName" required>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <input type="text" id="prodCategory" required>
+                </div>
+                <div class="form-group">
+                    <label>Price (₱)</label>
+                    <input type="number" id="prodPrice" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Stock Quantity</label>
+                    <input type="number" id="prodStock" required>
+                </div>
+                <div class="form-group">
+                    <label>Image</label>
+                    <input type="file" id="prodImage" accept="image/*">
+                </div>
+                <button type="submit" class="save-btn">Save Product</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ORDER DETAILS MODAL -->
+    <div id="orderDetailModal" class="modal">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close-modal" onclick="closeOrderModal()">&times;</span>
+            <h2>Order Details <span id="modalOrderId" style="color: var(--text-muted); font-size: 0.8em;"></span></h2>
+
+            <div
+                style="display: flex; justify-content: space-between; margin-bottom: 1rem; background: #f8fafc; padding: 1rem; border-radius: 8px;">
+                <div>
+                    <strong>Customer:</strong> <span id="modalCustomer"></span><br>
+                    <strong>Date:</strong> <span id="modalDate"></span>
+                </div>
+                <div style="text-align: right;">
+                    <strong>Status:</strong> <span id="modalStatus"></span><br>
+                    <strong>Total:</strong> <span id="modalTotal"
+                        style="font-size: 1.2em; color: var(--color-primary); font-weight: bold;"></span>
+                </div>
+            </div>
+
+            <table class="admin-table" style="margin-bottom: 1.5rem;">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Qty</th>
+                        <th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody id="modalItemsBody"></tbody>
+            </table>
+
+            <div id="modalActions"
+                style="display: flex; justify-content: flex-end; gap: 1rem; border-top: 1px solid #eee; padding-top: 1rem;">
+                <!-- Buttons injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Authentication Check ---
+        function checkAdminAuth() {
+            const token = localStorage.getItem('admin_token');
+            const role = localStorage.getItem('admin_role');
+            if (!token) {
+                window.location.href = 'admin-login.html';
+                return;
+            }
+            applyRBAC(role);
+        }
+
+        function applyRBAC(role) {
+            const ordersTabBtn = document.querySelector('button[onclick="switchTab(\'orders\')"]');
+            const inventoryTabBtn = document.querySelector('button[onclick="switchTab(\'inventory\')"]');
+            const usersTabBtn = document.getElementById('usersTabBtn');
+            const customersTabBtn = document.querySelector('button[onclick="switchTab(\'customers\')"]');
+
+            // Role: inventory_manager (Can't see Orders)
+            if (role === 'inventory_manager') {
+                if (ordersTabBtn) ordersTabBtn.style.display = 'none';
+                if (customersTabBtn) customersTabBtn.style.display = 'none';
+            }
+
+            // Role: order_manager (Can't see Inventory)
+            if (role === 'order_manager') {
+                if (inventoryTabBtn) inventoryTabBtn.style.display = 'none';
+            }
+
+            // superadmin sees everything
+            if (role === 'superadmin') {
+                if (usersTabBtn) usersTabBtn.style.display = 'inline-block';
+            }
+        }
+
+        checkAdminAuth();
+
+        function adminLogout() {
+            localStorage.removeItem('admin_token');
+            window.location.href = 'admin-login.html';
+        }
+
+        // --- Secure Fetch Wrapper ---
+        async function adminFetch(url, options = {}) {
+            const token = localStorage.getItem('admin_token');
+            const headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+                ...options.headers
+            };
+
+            const response = await fetch(url, { ...options, headers });
+
+            if (response.status === 401) {
+                adminLogout(); // Redirects to login on unauthorized
+                return null;
+            }
+            return response;
+        }
+
+        // --- Tab Switching ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'inventory') loadInventory();
+            if (tabName === 'orders') loadOrders();
+            if (tabName === 'dashboard') loadMetrics();
+            if (tabName === 'users') loadAdminUsers();
+            if (tabName === 'customers') loadCustomers();
+        }
+
+        let inventoryData = [];
+        let currentOrdersData = [];
+        let currentCustomersData = [];
+        let selectedOrderIds = new Set();
+        let selectedCustomerIds = new Set();
+
+        function resetMetrics() {
+            document.getElementById('dashStart').value = '';
+            document.getElementById('dashEnd').value = '';
+            loadMetrics();
+        }
+
+        // --- 0. Load Metrics ---
+        async function loadMetrics() {
+            const start = document.getElementById('dashStart').value;
+            const end = document.getElementById('dashEnd').value;
+            let url = 'http://localhost:3000/admin/metrics';
+
+            if (start && end) {
+                url += `?startDate=${start}&endDate=${end}`;
+            }
+
+            try {
+                const res = await adminFetch(url);
+                if (!res || !res.ok) return;
+                const data = await res.json();
+
+                document.getElementById('statSales').innerText = '₱' + (data.TotalSales || 0).toLocaleString();
+                document.getElementById('statOrders').innerText = data.TotalOrders || 0;
+                document.getElementById('statPending').innerText = data.PendingOrders || 0;
+                document.getElementById('statStock').innerText = data.LowStock || 0;
+            } catch (e) {
+                console.error("Metrics Error:", e);
+            }
+        }
+
+        // --- 1. Load Orders ---
+        async function loadOrders() {
+            const tbody = document.getElementById('ordersTableBody');
+            const loading = document.getElementById('ordersLoading');
+            const status = document.getElementById('orderStatusFilter').value;
+            const search = document.getElementById('orderSearch').value;
+            const startDate = document.getElementById('filterStartDate').value;
+            const endDate = document.getElementById('filterEndDate').value;
+
+            tbody.innerHTML = '';
+            loading.style.display = 'block';
+            selectedOrderIds.clear();
+            updateBulkUI();
+
+            try {
+                const res = await adminFetch(`http://localhost:3000/admin/orders?status=${status}&search=${search}`);
+                if (!res) return; // Auth failed
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.message || errData.error || "Server error");
+                }
+
+                let orders = await res.json();
+
+                if (startDate || endDate) {
+                    const start = startDate ? new Date(startDate) : new Date('1970-01-01');
+                    const end = endDate ? new Date(endDate) : new Date();
+                    end.setHours(23, 59, 59);
+                    orders = orders.filter(o => {
+                        const d = new Date(o.OrderDate);
+                        return d >= start && d <= end;
+                    });
+                }
+
+                currentOrdersData = orders;
+                renderOrders(orders);
+            } catch (e) {
+                console.error("Fetch Error:", e);
+                loading.style.display = 'none';
+                tbody.innerHTML = `<tr><td colspan="8" class="error-text text-center">${e.message}</td></tr>`;
+            }
+        }
+
+        // --- 2. THE MISSING FUNCTION: Approve Order ---
+        async function approveOrder(orderId) {
+            if (!confirm(`Are you sure you want to approve Order #${orderId}?`)) return;
+
+            // const btn = event.target; // Optional: handle button state if needed
+
+            try {
+                const response = await adminFetch(`http://localhost:3000/admin/approve-order/${orderId}`, {
+                    method: 'POST',
+                });
+
+                if (!response) return;
+                const result = await response.json();
+
+                if (response.ok) {
+                    alert("Order moved to Preparing and stock updated!");
+                    closeOrderModal();
+                    loadOrders(); // Refresh the list
+                } else {
+                    alert("Error: " + result.message);
+                }
+            } catch (error) {
+                console.error("Approval Error:", error);
+                alert("Failed to connect to the server.");
+            }
+        }
+
+        // --- 2.0.1 Reject Order ---
+        async function rejectOrder(orderId) {
+            if (!confirm(`Are you sure you want to REJECT Order #${orderId}?`)) return;
+
+            try {
+                const res = await adminFetch(`http://localhost:3000/admin/reject-order/${orderId}`, { method: 'POST' });
+                if (res.ok) {
+                    alert('Order rejected.');
+                    closeOrderModal();
+                    loadOrders();
+                } else {
+                    const data = await res.json();
+                    alert(data.message || 'Error rejecting order');
+                }
+            } catch (e) {
+                console.error(e);
+                alert('Server error');
+            }
+        }
+
+        // --- 2.1 Update Status (Preparing -> Delivered) ---
+        async function updateStatus(orderId, newStatus) {
+            if (!confirm(`Update Order #${orderId} to ${newStatus}?`)) return;
+
+            try {
+                const res = await adminFetch(`http://localhost:3000/admin/update-order-status/${orderId}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                if (res.ok) {
+                    closeOrderModal();
+                    loadOrders();
+                }
+                else alert("Failed to update status");
+            } catch (e) {
+                console.error(e);
+                alert("Error updating status");
+            }
+        }
+
+        // --- 3. Render Orders ---
+        function renderOrders(orders) {
+            const tbody = document.getElementById('ordersTableBody');
+            const loading = document.getElementById('ordersLoading');
+            loading.style.display = 'none';
+
+            if (!orders || orders.length === 0) {
+                tbody.innerHTML = "<tr><td colspan='8' style='text-align:center; padding: 2rem;'>No orders found.</td></tr>";
+                return;
+            }
+
+            tbody.innerHTML = orders.map(order => {
+                let items = [];
+                try { items = JSON.parse(order.OrderDetailsJSON || "[]"); } catch (err) { items = []; }
+
+                const date = new Date(order.OrderDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+                // Product Summary
+                const productSummary = items.map(i => `${i.ProdName || 'Item'} (x${i.qty || i.orderQty})`).join(', ');
+                const truncatedSummary = productSummary.length > 40 ? productSummary.substring(0, 40) + '...' : productSummary;
+
+                // Status Badge Logic
+                let badgeClass = 'badge-base';
+                if (order.OrderStatus === 'Pending') badgeClass = 'status-badge badge-pending';
+                else if (order.OrderStatus === 'Preparing') badgeClass = 'status-badge badge-preparing';
+                else if (order.OrderStatus === 'Delivered') badgeClass = 'status-badge badge-delivered';
+                else if (order.OrderStatus === 'Rejected') badgeClass = 'status-badge badge-rejected';
+
+                return `
+                <tr onclick="viewOrder(${order.OrderId})" style="cursor: pointer;">
+                    <td onclick="event.stopPropagation()"><input type="checkbox" class="order-checkbox" value="${order.OrderId}" onchange="toggleOrderSelection(${order.OrderId})"></td>
+                    <td style="font-family: monospace; font-weight: 600;">#${order.OrderId}</td>
+                    <td>${order.CustomerEmail || 'Guest Customer'}</td>
+                    <td title="${productSummary}">${truncatedSummary}</td>
+                    <td>${date}</td>
+                    <td style="font-weight: 600;">₱${order.TotalAmount.toLocaleString()}</td>
+                    <td><span class="${badgeClass}">${order.OrderStatus}</span></td>
+                    <td style="text-align: right;" onclick="event.stopPropagation()">
+                        <button class="action-btn" style="background:#e2e8f0; color:#475569;" onclick="viewOrder(${order.OrderId})">View</button>
+                    </td>
+                </tr>
+            `;
+            }).join('');
+        }
+
+        // --- Order Modal Logic ---
+        function viewOrder(orderId) {
+            const order = currentOrdersData.find(o => o.OrderId === orderId);
+            if (!order) return;
+
+            document.getElementById('modalOrderId').innerText = `#${order.OrderId}`;
+            document.getElementById('modalCustomer').innerText = order.CustomerEmail || 'Guest';
+            document.getElementById('modalDate').innerText = new Date(order.OrderDate).toLocaleString();
+            document.getElementById('modalStatus').innerHTML = `<span class="badge-base">${order.OrderStatus}</span>`;
+            document.getElementById('modalTotal').innerText = `₱${order.TotalAmount.toLocaleString()}`;
+
+            // Items
+            let items = [];
+            try { items = JSON.parse(order.OrderDetailsJSON || "[]"); } catch (e) { }
+
+            const tbody = document.getElementById('modalItemsBody');
+            tbody.innerHTML = items.map(item => `
+                <tr>
+                    <td>${item.ProdName}</td>
+                    <td>₱${item.ProdPrice.toLocaleString()}</td>
+                    <td>${item.orderQty || item.qty}</td>
+                    <td>₱${((item.ProdPrice) * (item.orderQty || item.qty)).toLocaleString()}</td>
+                </tr>
+            `).join('');
+
+            // Actions
+            const actionDiv = document.getElementById('modalActions');
+            actionDiv.innerHTML = '';
+
+            if (order.OrderStatus === 'Pending') {
+                actionDiv.innerHTML = `
+                    <button class="action-btn delete-btn" onclick="rejectOrder(${order.OrderId})">Reject Order</button>
+                    <button class="approve-btn" onclick="approveOrder(${order.OrderId})">Approve Order</button>
+                `;
+            } else if (order.OrderStatus === 'Preparing') {
+                actionDiv.innerHTML = `
+                    <button class="approve-btn btn-preparing" onclick="updateStatus(${order.OrderId}, 'Delivered')">Mark as Delivered</button>
+                `;
+            } else {
+                actionDiv.innerHTML = `<button class="action-btn" onclick="closeOrderModal()">Close</button>`;
+            }
+
+            document.getElementById('orderDetailModal').style.display = 'flex';
+        }
+
+        function closeOrderModal() {
+            document.getElementById('orderDetailModal').style.display = 'none';
+        }
+
+        // --- Bulk Actions Logic ---
+        function toggleSelectAllOrders(checkbox) {
+            const checkboxes = document.querySelectorAll('.order-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = checkbox.checked;
+                toggleOrderSelection(parseInt(cb.value), false);
+            });
+            updateBulkUI();
+        }
+
+        function toggleOrderSelection(id, autoUpdate = true) {
+            if (selectedOrderIds.has(id)) selectedOrderIds.delete(id);
+            else selectedOrderIds.add(id);
+            if (autoUpdate) updateBulkUI();
+        }
+
+        function updateBulkUI() {
+            const panel = document.getElementById('bulkActionsPanel');
+            const countSpan = document.getElementById('selectedCount');
+
+            if (selectedOrderIds.size > 0) {
+                panel.classList.add('active');
+                countSpan.innerText = `${selectedOrderIds.size} selected`;
+            } else {
+                panel.classList.remove('active');
+            }
+        }
+
+        function bulkExportCSV() {
+            if (selectedOrderIds.size === 0) return;
+
+            const selectedOrders = currentOrdersData.filter(o => selectedOrderIds.has(o.OrderId));
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Order ID,Date,Total,Status\n";
+
+            selectedOrders.forEach(o => {
+                csvContent += `${o.OrderId},${o.OrderDate},${o.TotalAmount},${o.OrderStatus}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "orders_export.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- 4. Inventory Management ---
+        async function loadInventory() {
+            const tbody = document.getElementById('inventoryBody');
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center">Loading products...</td></tr>`;
+
+            try {
+                // Using adminFetch ensures we are still logged in, even if fetching public data
+                const res = await adminFetch('http://localhost:3000/products?category=All');
+                if (!res) return;
+                const products = await res.json();
+                inventoryData = products;
+
+                if (products.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center">No products found.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = products.map((p, index) => `
+                <tr>
+                    <td><img src="${p.ProdImage || 'https://placehold.co/50'}" alt="img"></td>
+                    <td>${p.ProdName}</td>
+                    <td>${p.ProdCategory}</td>
+                    <td>₱${p.ProdPrice}</td>
+                    <td>${p.ProdAvailStock}</td>
+                    <td>
+                        <button class="action-btn edit-btn" onclick="prepareEdit(${index})">Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteProduct(${p.ProdId})">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = `<tr><td colspan="6" class="error-text text-center">Error loading inventory.</td></tr>`;
+            }
+        }
+
+        // --- 5. Modal & Form Handling ---
+        const modal = document.getElementById('productModal');
+
+        function openModal() {
+            document.getElementById('productForm').reset();
+            document.getElementById('prodId').value = '';
+            document.getElementById('modalTitle').innerText = "Add Product";
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        function prepareEdit(index) {
+            editProduct(inventoryData[index]);
+        }
+
+        function editProduct(product) {
+            document.getElementById('prodId').value = product.ProdId;
+            document.getElementById('prodName').value = product.ProdName;
+            document.getElementById('prodCategory').value = product.ProdCategory;
+            document.getElementById('prodPrice').value = product.ProdPrice;
+            document.getElementById('prodStock').value = product.ProdAvailStock;
+            document.getElementById('modalTitle').innerText = "Edit Product";
+            modal.style.display = 'flex';
+        }
+
+        async function handleProductSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('prodId').value;
+            const fileInput = document.getElementById('prodImage');
+
+            let imageBase64 = null;
+            if (fileInput.files.length > 0) {
+                imageBase64 = await toBase64(fileInput.files[0]);
+            }
+
+            const data = {
+                name: document.getElementById('prodName').value,
+                category: document.getElementById('prodCategory').value,
+                price: parseFloat(document.getElementById('prodPrice').value) || 0,
+                stock: parseInt(document.getElementById('prodStock').value) || 0,
+                image: imageBase64
+            };
+
+            const url = id ? `http://localhost:3000/admin/product/${id}` : `http://localhost:3000/admin/product`;
+            const method = id ? 'PUT' : 'POST';
+
+            try {
+                const res = await adminFetch(url, {
+                    method: method,
+                    body: JSON.stringify(data)
+                });
+
+                if (res.ok) {
+                    alert("Product saved successfully!");
+                    closeModal();
+                    loadInventory();
+                } else {
+                    alert("Error saving product");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Server error");
+            }
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm("Are you sure you want to delete this product?")) return;
+
+            await adminFetch(`http://localhost:3000/admin/product/${id}`, { method: 'DELETE' });
+            loadInventory();
+        }
+
+        // --- 6. User Management (Superadmin) ---
+        async function loadAdminUsers() {
+            const tbody = document.getElementById('adminUsersBody');
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center">Loading users...</td></tr>`;
+
+            try {
+                const res = await adminFetch('http://localhost:3000/admin/users');
+                if (!res) return;
+                if (!res.ok) throw new Error("Access Denied");
+
+                const users = await res.json();
+                tbody.innerHTML = users.map(u => `
+                    <tr>
+                        <td>${u.AdminId}</td>
+                        <td>${u.Username}</td>
+                        <td><span class="badge-base">${u.Role}</span></td>
+                        <td>
+                            <button class="action-btn delete-btn" onclick="deleteAdminUser(${u.AdminId})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = `<tr><td colspan="4" class="error-text text-center">Error loading users.</td></tr>`;
+            }
+        }
+
+        async function handleCreateUser(e) {
+            e.preventDefault();
+            const username = document.getElementById('newAdminUsername').value;
+            const password = document.getElementById('newAdminPassword').value;
+            const role = document.getElementById('newAdminRole').value;
+
+            try {
+                const res = await adminFetch('http://localhost:3000/admin/create-user', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password, role })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    alert("User created successfully!");
+                    e.target.reset();
+                    loadAdminUsers();
+                } else {
+                    alert(data.message || "Error creating user");
+                }
+            } catch (err) {
+                alert("Server error");
+            }
+        }
+
+        async function deleteAdminUser(id) {
+            if (!confirm("Are you sure you want to delete this admin user?")) return;
+
+            try {
+                const res = await adminFetch(`http://localhost:3000/admin/user/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    loadAdminUsers();
+                } else {
+                    alert("Failed to delete user");
+                }
+            } catch (e) {
+                alert("Server error");
+            }
+        }
+
+        // --- 7. Customer Management ---
+        async function loadCustomers() {
+            const tbody = document.getElementById('customersBody');
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center">Loading customers...</td></tr>`;
+            selectedCustomerIds.clear();
+            updateCustomerBulkUI();
+
+            try {
+                const res = await adminFetch('http://localhost:3000/admin/customers');
+                if (!res) return;
+                const customers = await res.json();
+                currentCustomersData = customers;
+
+                if (customers.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-center">No customers found.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = customers.map(c => `
+                    <tr>
+                        <td><input type="checkbox" class="customer-checkbox" value="${c.UserId}" onchange="toggleCustomerSelection(${c.UserId})"></td>
+                        <td>${c.UserId}</td>
+                        <td>${c.Username}</td>
+                        <td>
+                            <select class="modern-select" onchange="updateCustomerTier(${c.UserId}, this.value)">
+                                <option value="Regular" ${c.Tier === 'Regular' ? 'selected' : ''}>Regular</option>
+                                <option value="Silver" ${c.Tier === 'Silver' ? 'selected' : ''}>Silver (5%)</option>
+                                <option value="Gold" ${c.Tier === 'Gold' ? 'selected' : ''}>Gold (10%)</option>
+                                <option value="VIP" ${c.Tier === 'VIP' ? 'selected' : ''}>VIP (15%)</option>
+                            </select>
+                        </td>
+                        <td><span style="font-size: 0.8rem; color: var(--text-muted);">Auto-saves</span></td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error(e);
+                tbody.innerHTML = `<tr><td colspan="5" class="error-text text-center">Error loading customers.</td></tr>`;
+            }
+        }
+
+        async function updateCustomerTier(userId, newTier) {
+            try {
+                const res = await adminFetch(`http://localhost:3000/admin/customer/${userId}/tier`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ tier: newTier })
+                });
+                if (!res.ok) {
+                    alert("Failed to update tier");
+                    loadCustomers();
+                }
+            } catch (e) {
+                alert("Server error");
+                loadCustomers();
+            }
+        }
+
+        // --- Customer Bulk Actions ---
+        function toggleSelectAllCustomers(checkbox) {
+            const checkboxes = document.querySelectorAll('.customer-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = checkbox.checked;
+                toggleCustomerSelection(parseInt(cb.value), false);
+            });
+            updateCustomerBulkUI();
+        }
+
+        function toggleCustomerSelection(id, autoUpdate = true) {
+            if (selectedCustomerIds.has(id)) selectedCustomerIds.delete(id);
+            else selectedCustomerIds.add(id);
+            if (autoUpdate) updateCustomerBulkUI();
+        }
+
+        function updateCustomerBulkUI() {
+            const panel = document.getElementById('customerBulkActionsPanel');
+            const countSpan = document.getElementById('selectedCustomerCount');
+            if (selectedCustomerIds.size > 0) {
+                panel.classList.add('active');
+                countSpan.innerText = `${selectedCustomerIds.size} selected`;
+            } else {
+                panel.classList.remove('active');
+            }
+        }
+
+        async function bulkUpdateCustomerTier() {
+            const tier = document.getElementById('bulkTierSelect').value;
+            if (!tier) return alert("Please select a tier to apply.");
+            if (selectedCustomerIds.size === 0) return;
+            if (!confirm(`Update ${selectedCustomerIds.size} customers to ${tier}?`)) return;
+
+            try {
+                const res = await adminFetch('http://localhost:3000/admin/customers/bulk-tier', {
+                    method: 'PUT',
+                    body: JSON.stringify({ userIds: Array.from(selectedCustomerIds), tier })
+                });
+                if (res.ok) {
+                    alert("Bulk update successful");
+                    loadCustomers();
+                } else {
+                    alert("Failed to update tiers");
+                }
+            } catch (e) {
+                alert("Server error");
+            }
+        }
+
+        const toBase64 = file => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+        });
+
+        // Initial load
+        loadMetrics();
+
+        // Refresh every 30 seconds
+        setInterval(() => {
+            if (document.getElementById('dashboardTab').classList.contains('active')) loadMetrics();
+            if (document.getElementById('ordersTab').classList.contains('active')) loadOrders();
+        }, 30000);
+    </script>
+
+</body>
+
+</html>

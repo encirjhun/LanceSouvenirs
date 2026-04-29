@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Lance Souvenirs",
+    "slug": "lance-souvenirs",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lancesouvenirs.app"
+    },
+    "android": {
+      "package": "com.lancesouvenirs.app"
+    },
+    "web": {},
+    "plugins": [
+      "expo-asset"
+    ]
+  }
+}

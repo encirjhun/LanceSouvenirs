@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lance Souvenirs | Admin Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="login-body">
+
+    <div class="login-container">
+        <h2>Admin Panel</h2>
+        <form onsubmit="handleAdminLogin(event)">
+            <input type="text" id="admin-username" placeholder="Username" required>
+            <input type="password" id="admin-password" placeholder="Password" required>
+            <button type="submit">Login to Dashboard</button>
+        </form>
+        <div class="error" id="login-error" style="display: none;"></div>
+        <div class="toggle-link back-link" onclick="window.location.href='index.html'">← Back to Website</div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        // Redirect if already logged in
+        if (localStorage.getItem('admin_token')) {
+            window.location.href = 'admin.html';
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+
+            const usernameInput = document.getElementById('admin-username');
+            const passwordInput = document.getElementById('admin-password');
+            const submitBtn = e.target.querySelector('button');
+            const errorDiv = document.getElementById('login-error');
+
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+
+            // Reset UI
+            errorDiv.style.display = 'none';
+            submitBtn.disabled = true;
+            const originalText = submitBtn.innerText;
+            submitBtn.innerText = "Authenticating...";
+
+            try {
+                const res = await fetch(`${API_BASE}/admin/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    localStorage.setItem('admin_token', data.token);
+                    localStorage.setItem('admin_role', data.role);
+                    window.location.href = 'admin.html';
+                } else {
+                    errorDiv.innerText = data.message || "Invalid credentials. Please try again.";
+                    errorDiv.style.display = 'block';
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = originalText;
+                }
+            } catch (err) {
+                console.error(err);
+                errorDiv.innerText = "Connection error. Ensure the server is running.";
+                errorDiv.style.display = 'block';
+                submitBtn.disabled = false;
+                submitBtn.innerText = originalText;
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lance Souvenirs | My Orders</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="orders-container">
+    <a href="shop.html" class="back-btn">← Back to Shop</a>
+    <header class="orders-header">
+        <h1>My Order History</h1>
+    </header>
+    <div id="orders-list">Loading...</div>
+</div>
+
+<script>
+    async function loadOrders() {
+        const storedUser = localStorage.getItem('user');
+        if (!storedUser) {
+            window.location.href = 'login.html';
+            return;
+        }
+        const user = JSON.parse(storedUser);
+        const container = document.getElementById('orders-list');
+
+        try {
+            const res = await fetch(`http://localhost:3000/my-orders/${user.id}`);
+            const orders = await res.json();
+
+            if (orders.length === 0) {
+                container.innerHTML = "<p class='text-center'>You haven't placed any orders yet.</p>";
+                return;
+            }
+
+            container.innerHTML = orders.map(order => {
+                const date = new Date(order.OrderDate).toLocaleString();
+                let items = [];
+                try { items = JSON.parse(order.OrderDetailsJSON); } catch(e) {}
+                
+                // Calculate total items count for summary
+                const itemCount = items.reduce((sum, i) => sum + (i.qty || i.orderQty || 0), 0);
+
+                return `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <span>Order #${order.OrderId}</span>
+                            <span class="status ${order.OrderStatus}">${order.OrderStatus}</span>
+                        </div>
+                        <div class="order-date">
+                            ${date}
+                        </div>
+                        <div class="order-items-wrapper">
+                            ${items.map(i => `
+                                <div class="order-item-row">
+                                    <span>Product ID: ${i.ProdId} (x${i.qty || i.orderQty})</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="order-total">
+                            Total: ₱${order.TotalAmount.toLocaleString()}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+        } catch (e) {
+            container.innerHTML = "Failed to load orders.";
+            console.error(e);
+        }
+    }
+
+    loadOrders();
+</script>
+</body>
+</html>
